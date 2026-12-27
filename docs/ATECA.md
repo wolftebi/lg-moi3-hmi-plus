@@ -86,6 +86,37 @@ Verwacht, in volgorde: `aanvaard`, `afgewezen`, `afgewezen`. Een overeenkomst is
 
 1. Noteer bij stilstand de softwareversie, de volledige HMI-versie inclusief achtervoegsel, het onderdeelnummer en de hardwareversie. Noteer platform en softwaretrein als ze zichtbaar zijn. Alleen de informatiepagina's bekijken. Geen serienummer, VIN, QR-code of persoonlijke gegevens delen. Plaats geen foto's of fabrieksbestanden in deze openbare fork.
 2. Vergelijk met de referentie hierboven. Bij een afwijkend of onbekend profiel blijft installatie buiten beeld. Voor een echte technische vergelijking zijn de bijbehorende leveranciersbibliotheken en een passende testomgeving nodig; zie [BUILD.md](../BUILD.md) en [de uitbreidingsgids](EXTENDING.md).
-3. **Eerste voorgestelde proef in een simulator:** de [kloktegel](../Tools/hmi-oncar/features/src/moi3/features/TimeModule.java) tonen, van pagina wisselen en opnieuw openen. Zo testen we de schermindeling zonder live motorgegevens nodig te hebben. Pas daarna de [toerenteller](../Tools/hmi-oncar/features/src/moi3/features/SportDialsModule.java) met testwaarden. Een geslaagde simulatorproef is geen toestemming om te installeren.
+3. De [offline klok- en toerentaltest](#offline-proef-klok-en-toerental) draait zonder auto. Een volledige test van de tegel op de juiste fabriekssoftware staat nog open.
 
 Geen firmware, leveranciersbestanden, gewijzigde controles, USB-pakketten of wijzigingen aan voertuiginstellingen in deze analyse.
+
+## Offline proef: klok en toerental
+
+**De desktoptest slaagt. Dit is geen bevestiging van Ateca-compatibiliteit.** De test werkt alleen met tijdstippen en meetwaarden die we zelf invoeren. Er is geen verbinding met een auto en er ontstaat geen installatiepakket.
+
+Start vanuit de hoofdmap van `ateca-dev` met Python 3.11+ en een JDK met compiler (getest met Java 21):
+
+```sh
+python3 tests/ateca/run.py
+```
+
+[Startscript](../tests/ateca/run.py) · [Testgevallen](../tests/ateca/AtecaBench.java)
+
+| Proef | Uitkomst op de desktop |
+| --- | --- |
+| Klok kiezen | De tijdmodule kiest de pagina met de analoge klok. De test verbergt de pagina en selecteert haar opnieuw. |
+| Volledige dag | Alle 86.400 hele seconden geven de verwachte uur-, minuut- en secondehoek. De referentie komt uit Java LocalTime. |
+| Geen kloksignaal | 13 ontbrekende of ongeldige invoeren geven geen tijd. Bij verlies van de tijdbron tekent de klok nog de rand en 12 markeringen, maar geen wijzers. |
+| Verversen | Bij 999 ms geen nieuwe meting, bij 1.000 ms wel. Ook getest: middernacht, gelijke tijd, uitval, een nieuwe tegel na terugkeer en verandering van accentkleur. |
+| Tekenen | 243 combinaties van 3 zelfgekozen afmetingen, 9 posities en 9 invoeren. Getoetst: de eindpunten van de lijnen en de richting van de wijzers. Dit zijn geen metingen van een Ateca-scherm. |
+| Toerental | 5 getallen, waaronder geldige nul en een waarde boven de schaal, plus 12 onbruikbare signalen. Een ontbrekende meting resulteert in `--` in plaats van 0 rpm. |
+
+### Wat is echt en wat is nagebootst?
+
+De proef compileert onder andere de originele klokweergave, wijzerberekening, indeling en uitlezing van toerental. Uit de grotere klassen haalt het startscript uitsluitend de ongewijzigde methoden voor het opvragen en verversen van de klok. De test vervangt de tijdservice, de grafische bibliotheek, het opstarten van de tegel, het thema en de aanroepmomenten van het scherm. De test registreert lijncoördinaten, geen pixels van een echte head-unit. Bij terugkeer maakt de test zelf een nieuw tegelobject; de navigatie en het bewaren van voorkeuren door de auto zijn dus niet getest. De toerentalproef controleert de verwerking van aangeboden signalen, niet de beschikbaarheid van een signaal of een echte toerenteller in de auto.
+
+**Controle op testgevoeligheid:** in drie afzonderlijke tijdelijke kopieën is telkens één fout geïntroduceerd: een verkeerde hoek van de secondewijzer, een te late controle op 1.000 ms en een ontbrekende meting die als 0 rpm wordt weergegeven. De test wees elk van deze kopieën af. De fouten zijn niet opgenomen in de branch.
+
+### Eerstvolgende vergelijking met de Ateca
+
+Controleer bij de juiste HMI-versie of de tijdservice bestaat, of de tijdvelden dezelfde volgorde hebben en of het fabriekssysteem de tegel kan openen, verbergen en herstellen. De klok heeft geen motorgegevens nodig, maar is wel afhankelijk van deze tijdservice. De test gebruikt geen H40- of H42-fabrieksbibliotheken. Ook grafische versnelling, opstarten, USB en herstel zijn niet getest.
